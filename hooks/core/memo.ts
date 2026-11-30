@@ -1,0 +1,96 @@
+export type Memo = { id: number; text: string; checked: boolean | null }
+export type MemoDocument = { version: 1; nextId: number; items: Memo[] }
+export type CommandResult = { document: MemoDocument; changed: boolean; text: string }
+
+export function emptyDocument(): MemoDocument { return { version: 1, nextId: 1, items: [] } }
+
+export function cleanText(text: string): string {
+  return text.replace(/\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)/g, '')
+    .replace(/(?:\x1b\[|\x9b)[0-?]*[ -/]*[@-~]/g, '')
+    .replace(/\r\n?/g, '\n').replace(/[\x00-\x09\x0b-\x1f\x7f-\x9f]/g, '').trim()
+}
+
+// Local change: every memo is a checkbox todo. A leading `[ ]`, `[]` or `[x]` is still accepted
+// and only sets the starting state; without one a new memo starts unchecked and an edit keeps its state.
+function content(raw: string, current = false): { text: string; checked: boolean } {
+  const clean = cleanText(raw)
+  const match = /^(?:-\s+)?\[([ xX]?)\](?:\s+|$)([\s\S]*)$/.exec(clean)
+  const text = (match ? match[2]! : clean).trim()
+  if (!text) throw new Error('메모 내용을 입력하세요. /m help')
+  if (Array.from(text).length > 2000) throw new Error('메모는 최대 2,000자입니다.')
+  return { text, checked: match ? match[1]!.toLowerCase() === 'x' : current }
+}
+
+export function decodeDocument(value: unknown): MemoDocument {
+  if (value === undefined) return emptyDocument()
+  const bad = () => { throw new Error('저장된 메모 형식이 올바르지 않습니다. /m clear로 초기화할 수 있습니다.') }
+  if (!value || typeof value !== 'object') return bad()
+  const v = value as Record<string, unknown>
+  if (v.version !== 1 || !Number.isSafeInteger(v.nextId) || (v.nextId as number) < 1 || !Array.isArray(v.items) || v.items.length > 100) return bad()
+  const ids = new Set<number>()
+  const items: Memo[] = []
+  for (const item of v.items) {
+    if (!item || typeof item !== 'object') return bad()
+    const m = item as Memo
+    if (!Number.isSafeInteger(m.id) || m.id < 1 || m.id >= (v.nextId as number) || ids.has(m.id)
+      || typeof m.text !== 'string' || !m.text || cleanText(m.text) !== m.text || Array.from(m.text).length > 2000
+      || (m.checked !== null && typeof m.checked !== 'boolean')) return bad()
+    ids.add(m.id)
+    // Plain memos saved before the change come back as unchecked todos.
+    items.push({ id: m.id, text: m.text, checked: m.checked ?? false })
+  }
+  return { version: 1, nextId: v.nextId as number, items }
+}
+
+export const HELP = [
+  '/m <할 일>              추가 (항상 [ ] 체크박스)',
+  '각 줄의 [ ] 체크 · ⧉ 복사 · ✎ 고치기 · ✕ 지우기는 클릭으로',
+  '/m edit <번호> <내용>   고치기 (✎를 누르면 입력창에 채워져요)',
+  '/m toggle <번호>        체크 ↔ 해제 (check / uncheck도 가능)',
+  '/m list                 목록',
+  '/m clear                전부 지우기, 1번부터 다시',
+].join('\n')
+
+// Local change: deleting one memo is the ✕ button's job, not a command, so `/m remove 2`
+// is no longer a command (it would be added as a todo named "remove 2").
+export function removeItem(doc: MemoDocument, id: number): CommandResult {
+  if (!doc.items.some(m => m.id === id)) throw new Error(`메모 #${id}가 없습니다.`)
+  return { document: { ...doc, items: doc.items.filter(m => m.id !== id) }, changed: true, text: `메모 #${id} 삭제` }
+}
+export function listText(doc: MemoDocument): string {
+  return doc.items.length ? doc.items.map(m => `${m.id} ${m.checked ? '[x]' : '[ ]'} ${m.text}`).join('\n') : '메모가 없습니다. /m <할 일>'
+}
+
+// Local change: there is no `add`. A command word acts only in its exact shape: `list`, `help`
+// and `clear` alone, `toggle|check|uncheck <번호>`, `edit <번호> <내용>`. Anything else, such as
+// "clear 책상" or "edit 문서", is added as a todo, so no escape word is needed.
+export function execute(doc: MemoDocument, args: string): CommandResult {
+  const raw = args.trim()
+  const match = /^(\S+)(?:\s+([\s\S]*))?$/.exec(raw)
+  const command = match?.[1] ?? 'list'
+  const rest = match?.[2] ?? ''
+  const unchanged = (text: string): CommandResult => ({ document: doc, changed: false, text })
+  if ((command === 'help' || command === 'list') && !rest) return unchanged(command === 'help' ? HELP : listText(doc))
+  if (command === 'clear' && !rest) {
+    // Local change: emptying the list also starts numbering again from 1.
+    return { document: emptyDocument(), changed: doc.items.length > 0 || doc.nextId !== 1, text: '핀 메모를 비웠습니다. 다음 메모는 1번부터 시작합니다.' }
+  }
+  const idMatch = /^(\d+)(?:\s+([\s\S]*))?$/.exec(rest)
+  const isMark = ['toggle', 'check', 'uncheck'].includes(command) && idMatch !== null && !idMatch[2]
+  const isEdit = command === 'edit' && idMatch !== null
+  if (idMatch && (isMark || isEdit)) {
+    // "edit 3" with nothing after it is almost surely a slip, not a todo named "edit 3".
+    if (isEdit && !idMatch[2]) throw new Error('고칠 내용을 함께 적어 주세요: /m edit 번호 내용 (✎를 누르면 채워져요)')
+    const id = Number(idMatch[1])
+    const item = doc.items.find(m => m.id === id)
+    if (!item) throw new Error(`메모 #${id}가 없습니다.`)
+    const updated = command === 'edit' ? { ...item, ...content(idMatch[2]!, item.checked === true) }
+      : { ...item, checked: command === 'toggle' ? !item.checked : command === 'check' }
+    if (updated.text === item.text && updated.checked === item.checked) return unchanged(`메모 #${id} 상태 유지`)
+    return { document: { ...doc, items: doc.items.map(m => m.id === id ? updated : m) }, changed: true, text: `메모 #${id} 변경` }
+  }
+  const memo = content(raw)
+  if (doc.items.length >= 100) throw new Error('핀 메모는 최대 100개입니다.')
+  if (doc.nextId >= Number.MAX_SAFE_INTEGER) throw new Error('메모 번호 한도를 초과했습니다.')
+  return { document: { ...doc, nextId: doc.nextId + 1, items: [...doc.items, { id: doc.nextId, ...memo }] }, changed: true, text: `메모 #${doc.nextId} 고정` }
+}

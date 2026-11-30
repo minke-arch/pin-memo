@@ -1,0 +1,12 @@
+{
+  "name": "pin-memo",
+  "description": "pin-memo: Claude Code 입력창 위의 공유 할 일 메모",
+  "owner": { "name": "minke-arch" },
+  "plugins": [
+    {
+      "name": "pin-memo",
+      "source": "./",
+      "description": "입력창 위에 붙는 할 일 메모. [ ] ⧉ ✎ ✕ 버튼, 모든 세션에서 같은 목록"
+    }
+  ]
+}
