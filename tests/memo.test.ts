@@ -31,16 +31,23 @@ test('edits kind, checks idempotently, toggles and removes without mutating prev
   expect(execute(a, 'edit 1 [x] hello').document.items[0]?.checked).toBe(true)
   expect(execute(b, 'edit 1 - [ ] new').document.items[0]?.text).toBe('new')
   // Deleting is the ✕ button (removeItem), not a command.
-  const removed = removeItem(b, 1).document
-  expect(removed.items).toEqual([])
+  // Deleting the last memo empties the list like clear: numbering restarts at 1.
+  const removed = removeItem(b, 1)
+  expect(removed.document).toEqual({ version: 1, nextId: 1, items: [] })
+  expect(removed.text).toContain('1번부터')
   expect(b.items.length).toBe(1)
   expect(() => removeItem(b, 99)).toThrow('#99')
-  expect(execute(removed, 'next').document.items[0]?.id).toBe(2)
+  expect(execute(removed.document, 'next').document.items[0]?.id).toBe(1)
+  // Deleting one of several keeps numbering going, so ids are never reused while the list has memos.
+  const two = execute(b, 'second').document
+  const kept = removeItem(two, 1).document
+  expect(kept.nextId).toBe(3)
+  expect(execute(kept, 'third').document.items.map(m => m.id)).toEqual([2, 3])
   // Local change: clear restarts numbering at 1; clearing an empty list that still counts from 2 is a change.
   const cleared = execute(b, 'clear')
   expect(cleared.document.nextId).toBe(1)
   expect(execute(cleared.document, 'next').document.items[0]?.id).toBe(1)
-  expect(execute(removed, 'clear').changed).toBe(true)
+  expect(execute({ version: 1, nextId: 5, items: [] }, 'clear').changed).toBe(true)
   expect(execute(cleared.document, 'clear').changed).toBe(false)
 })
 

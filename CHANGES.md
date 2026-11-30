@@ -15,7 +15,7 @@ Apache License 2.0 (see `LICENSE`). The files below were changed by minke-arch i
 - **Buttons on each row:** `[  ]` check, `⧉` copy the full text, `✎` put `/m edit <id> <text>`
   in the prompt box, `✕` delete. `/m remove` and `/m add` were removed; a command word only
   acts in its exact shape, anything else is added as a todo.
-- **`/m clear` restarts numbering at 1.**
+- **`/m clear` restarts numbering at 1**, and so does deleting the last memo with `✕`.
 - **Theme colors.** The band uses theme keys and no fixed background, so it follows a light or
   dark theme. The empty checkbox uses non-breaking spaces so the desktop app keeps its width.
 - **Long memos are cut short** with `…` so the buttons always stay inside the band.

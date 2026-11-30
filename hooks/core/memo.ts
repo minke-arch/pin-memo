@@ -53,9 +53,12 @@ export const HELP = [
 
 // Local change: deleting one memo is the ✕ button's job, not a command, so `/m remove 2`
 // is no longer a command (it would be added as a todo named "remove 2").
+// Deleting the last memo empties the list the way `/m clear` does, so numbering restarts at 1.
 export function removeItem(doc: MemoDocument, id: number): CommandResult {
   if (!doc.items.some(m => m.id === id)) throw new Error(`메모 #${id}가 없습니다.`)
-  return { document: { ...doc, items: doc.items.filter(m => m.id !== id) }, changed: true, text: `메모 #${id} 삭제` }
+  const items = doc.items.filter(m => m.id !== id)
+  if (!items.length) return { document: emptyDocument(), changed: true, text: `메모 #${id} 삭제. 다음 메모는 1번부터 시작합니다.` }
+  return { document: { ...doc, items }, changed: true, text: `메모 #${id} 삭제` }
 }
 export function listText(doc: MemoDocument): string {
   return doc.items.length ? doc.items.map(m => `${m.id} ${m.checked ? '[x]' : '[ ]'} ${m.text}`).join('\n') : '메모가 없습니다. /m <할 일>'

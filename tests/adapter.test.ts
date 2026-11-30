@@ -61,6 +61,27 @@ test('⧉ copies the full text on the surface pressed, on terminal and desktop',
   }
 })
 
+test('✕ on the last memo restarts numbering at 1, on terminal and desktop', async ($, on) => {
+  environment(on)
+  await $.session.start(START)
+  for (const surface of ['terminal', 'desktop'] as const) {
+    await $.command.run({ command: 'm', args: 'clear' } as never)
+    for (const args of ['a', 'b', 'c']) await $.command.run({ command: 'm', args } as never)
+    await $.command.run({ command: 'm', args: 'toggle 9' } as never).catch(() => undefined)
+    const ui = await $.ui.mount({ plugin: 'pin-memo', surface, component: 'AbovePrompt', props: BAND })
+    await ui.press({ key: 'pin-del-1' })
+    await ui.press({ key: 'pin-del-2' })
+    // Two memos gone, one left: numbering carries on.
+    expect((await $.command.run({ command: 'm', args: 'd' } as never)).text).toBe('메모 #4 고정')
+    await ui.redraw()
+    await ui.press({ key: 'pin-del-3' })
+    await ui.press({ key: 'pin-del-4' })
+    // The list is empty now, so the next memo is #1.
+    expect((await $.command.run({ command: 'm', args: 'e' } as never)).text).toBe('메모 #1 고정')
+    await ui.unmount()
+  }
+})
+
 test('✎ puts "/m edit" with the full text in the prompt box and ✕ deletes, on terminal and desktop', async ($, on) => {
   environment(on)
   const filled: string[] = []
