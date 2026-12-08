@@ -3,7 +3,7 @@ import type { MemoDocument } from './memo.ts'
 // desktop app draws the band as a web page and squeezes two plain spaces into one.
 export const BOX = { off: '[  ]', on: '[X]' } as const
 export const box = (checked: boolean | null) => checked ? BOX.on : BOX.off
-/** The fold button before the title: ▾ open, ▸ folded. */
+/** The fold button at the right end of the title line: ▾ open, ▸ folded. */
 export const FOLD = { open: '▾', folded: '▸' } as const
 export type MemoView = { border: boolean; innerWidth: number; folded: boolean; title: string; error?: string; rows: { id: number; checked: boolean | null; prefix: string; text: string }[] }
 

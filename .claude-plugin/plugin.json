@@ -1,6 +1,6 @@
 {
   "name": "pin-memo",
-  "version": "0.7.0",
+  "version": "0.7.1",
   "description": "입력창 위에 붙는 할 일 메모. /m 으로 추가하고 [ ] ⧉ ✎ ✕ 버튼으로 체크·복사·고치기·지우기, ▾ 로 접기, 모든 세션에서 같은 목록 (YeonwooSung의 pin-memo를 고친 버전)",
   "author": { "name": "minke-arch (changes); YeonwooSung (original)" },
   "homepage": "https://github.com/minke-arch/pin-memo",

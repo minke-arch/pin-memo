@@ -130,6 +130,8 @@ test('▾ folds the band to its title line and ▸ opens it again, on terminal a
   for (const surface of ['terminal', 'desktop'] as const) {
     const ui = await $.ui.mount({ plugin: 'pin-memo', surface, component: 'AbovePrompt', props: BAND })
     expect((await ui.find({ key: 'pin-fold' }))?.text).toBe('▾')
+    // The button comes after the title, at the right end of the line.
+    expect((await ui.find({ key: 'pin-title' }))?.text?.trimEnd().endsWith('▾')).toBe(true)
     expect(await ui.find({ key: 'pin-row-1' })).toBeDefined()
     await ui.press({ key: 'pin-fold' })
     await ui.redraw()

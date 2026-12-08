@@ -109,9 +109,14 @@ export const register: Register = on => {
         <Box key="pin-memo" flexDirection="column" width={e.props.bodyColumns}
           borderStyle={view.border ? 'round' : undefined} borderColor={COLORS.border}
           paddingX={view.border ? 1 : 0}>
-          <Box key="pin-title" flexDirection="row" columnGap={1}>
-            <Button key="pin-fold" plain dimColor onPress={async () => { await toggleFold() }}>{view.folded ? FOLD.folded : FOLD.open}</Button>
-            <Text key="pin-title-text" bold color={COLORS.title} wrap="truncate-end">{view.title}</Text>
+          {/* The title takes the free space, so the fold button sits at the right end of the line. */}
+          <Box key="pin-title" flexDirection="row" columnGap={1} width="100%">
+            <Box key="pin-title-box" flexGrow={1} flexShrink={1} minWidth={0} overflow="hidden">
+              <Text key="pin-title-text" bold color={COLORS.title} wrap="truncate-end">{view.title}</Text>
+            </Box>
+            <Box key="pin-fold-box" flexShrink={0}>
+              <Button key="pin-fold" plain dimColor onPress={async () => { await toggleFold() }}>{view.folded ? FOLD.folded : FOLD.open}</Button>
+            </Box>
           </Box>
           {view.error ? <Box key="pin-error"><Text color={COLORS.error} wrap="truncate-end">{view.error}</Text></Box> : null}
           {view.rows.map(row => row.checked !== null && controls(row.id) <= view.innerWidth
