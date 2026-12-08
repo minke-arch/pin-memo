@@ -3,7 +3,9 @@ import type { MemoDocument } from './memo.ts'
 // desktop app draws the band as a web page and squeezes two plain spaces into one.
 export const BOX = { off: '[  ]', on: '[X]' } as const
 export const box = (checked: boolean | null) => checked ? BOX.on : BOX.off
-export type MemoView = { border: boolean; innerWidth: number; title: string; error?: string; rows: { id: number; checked: boolean | null; prefix: string; text: string }[] }
+/** The fold button before the title: ▾ open, ▸ folded. */
+export const FOLD = { open: '▾', folded: '▸' } as const
+export type MemoView = { border: boolean; innerWidth: number; folded: boolean; title: string; error?: string; rows: { id: number; checked: boolean | null; prefix: string; text: string }[] }
 
 function clusters(text: string): string[] {
   const out: string[] = []
@@ -45,16 +47,19 @@ export function fit(text: string, width: number): string {
   return result + '…'
 }
 
-export function buildView(doc: MemoDocument | undefined, error: string | undefined, width: number, maxRows: number): MemoView | undefined {
+export function buildView(doc: MemoDocument | undefined, error: string | undefined, width: number, maxRows: number, folded = false): MemoView | undefined {
   if (!Number.isFinite(width) || !Number.isFinite(maxRows) || width < 1 || maxRows < 1 || (!doc?.items.length && !error)) return undefined
   width = Math.floor(width)
-  const border = width >= 30 && maxRows >= 3
+  // Folded, the band is the title line alone, without a border, so it takes one row.
+  const border = !folded && width >= 30 && maxRows >= 3
   const innerWidth = border ? width - 4 : width
+  // The title leaves room for the fold button and its gap.
+  const titleWidth = innerWidth - cellWidth(FOLD.open) - 1
   return {
-    border, innerWidth,
-    title: fit(`📌 핀 ${doc?.items.length ?? 0} (완료 ${doc?.items.filter(m => m.checked === true).length ?? 0})`, innerWidth),
+    border, innerWidth, folded,
+    title: fit(`📌 핀 ${doc?.items.length ?? 0} (완료 ${doc?.items.filter(m => m.checked === true).length ?? 0})`, titleWidth),
     ...(error ? { error: fit(error.replace(/\s+/g, ' '), innerWidth) } : {}),
-    rows: (doc?.items ?? []).map(m => {
+    rows: folded ? [] : (doc?.items ?? []).map(m => {
       const fullPrefix = m.checked === null ? `${m.id} · ` : `${box(m.checked)} ${m.id} `
       const prefix = fit(fullPrefix, innerWidth)
       return { id: m.id, checked: m.checked, prefix, text: fit(m.text.replace(/\s+/g, ' '), innerWidth - cellWidth(prefix)) }

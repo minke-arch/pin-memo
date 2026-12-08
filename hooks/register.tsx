@@ -1,7 +1,10 @@
 import type { EngineInterface, Register, Timer } from 'claude-code'
 import { MemoController } from './core/controller.ts'
 import { cleanText } from './core/memo.ts'
-import { BOX, box, buildView, cellWidth, fit } from './core/view.ts'
+import { BOX, FOLD, box, buildView, cellWidth, fit } from './core/view.ts'
+
+/** `/m 접기` folds the band to its title line, `/m 펼치기` opens it; the ▾ ▸ button does the same. */
+const FOLD_WORDS = new Map<string, boolean>([['접기', true], ['fold', true], ['펼치기', false], ['unfold', false]])
 
 /** Fewest columns of memo text a row keeps beside its buttons; narrower rows drop the buttons. */
 const MIN_TEXT = 4
@@ -32,7 +35,7 @@ export const register: Register = on => {
   controller = undefined
   on('session.start', async ($, e, next) => {
     // Local change: the command is /m (was /pin), and every memo is a [ ] todo.
-    try { await $.command.register({ name: 'm', description: '할 일 메모 추가 (모든 세션 공유). 체크·복사·고치기·지우기는 각 줄의 [ ] ⧉ ✎ ✕ 클릭 | list | clear | help', argumentHint: '<할 일>' }) } catch { /* Do not prevent session startup. */ }
+    try { await $.command.register({ name: 'm', description: '할 일 메모 추가 (모든 세션 공유). 체크·복사·고치기·지우기는 각 줄의 [ ] ⧉ ✎ ✕ 클릭, 접기는 ▾ 클릭 | 접기 | 펼치기 | list | clear | help', argumentHint: '<할 일>' }) } catch { /* Do not prevent session startup. */ }
     await refresh($)
     paint($)
     poll?.cancel()
@@ -45,6 +48,12 @@ export const register: Register = on => {
   })
   on('command.run', { command: 'm' }, async ($, e) => {
     try {
+      const fold = FOLD_WORDS.get((e.args ?? '').trim())
+      if (fold !== undefined) {
+        await memos($).setFolded(fold)
+        paint($)
+        return { text: fold ? '핀 메모를 접었습니다. /m 펼치기 또는 ▸ 클릭으로 다시 펼칩니다.' : '핀 메모를 펼쳤습니다.' }
+      }
       const result = await memos($).run(e.args ?? '')
       paint($)
       return { text: result.text }
@@ -58,9 +67,14 @@ export const register: Register = on => {
     if (e.props.hasSurvey || (e.surface !== 'terminal' && e.surface !== 'desktop')) return existing
     try {
       const snapshot = controller?.snapshot()
-      const view = buildView(snapshot?.document, snapshot?.error, e.props.bodyColumns, e.props.maxRows)
+      const view = buildView(snapshot?.document, snapshot?.error, e.props.bodyColumns, e.props.maxRows, snapshot?.folded)
       if (!view) return existing
       const { Box, Text, Button } = $.ui.resolve(e)
+      // ▾ folds the band to its title line, ▸ opens it again; every session follows within seconds.
+      const toggleFold = async () => {
+        try { await memos($).setFolded(!view.folded) } catch (error) { notify($, error) }
+        paint($)
+      }
       const check = async (id: number) => {
         try { await memos($).run(`toggle ${id}`) } catch (error) { notify($, error) }
         paint($)
@@ -95,7 +109,10 @@ export const register: Register = on => {
         <Box key="pin-memo" flexDirection="column" width={e.props.bodyColumns}
           borderStyle={view.border ? 'round' : undefined} borderColor={COLORS.border}
           paddingX={view.border ? 1 : 0}>
-          <Box key="pin-title"><Text bold color={COLORS.title} wrap="truncate-end">{view.title}</Text></Box>
+          <Box key="pin-title" flexDirection="row" columnGap={1}>
+            <Button key="pin-fold" plain dimColor onPress={async () => { await toggleFold() }}>{view.folded ? FOLD.folded : FOLD.open}</Button>
+            <Text key="pin-title-text" bold color={COLORS.title} wrap="truncate-end">{view.title}</Text>
+          </Box>
           {view.error ? <Box key="pin-error"><Text color={COLORS.error} wrap="truncate-end">{view.error}</Text></Box> : null}
           {view.rows.map(row => row.checked !== null && controls(row.id) <= view.innerWidth
             // One row: "번호 메모  [ ] ⧉ ✎ ✕". (A `<>` fragment is a column Box here, which would put

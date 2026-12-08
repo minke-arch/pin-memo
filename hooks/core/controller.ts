@@ -4,12 +4,15 @@ export type Storage = { get(key: string): Promise<unknown>; set(key: string, val
 
 /** One list shared by every session and folder on this computer. */
 export const STORE_KEY = 'pin-memo:global'
+/** Whether the band is folded to its title line. Shared like the list, and kept across restarts. */
+export const FOLD_KEY = 'pin-memo:folded'
 
 function message(error: unknown): string { return error instanceof Error ? error.message : String(error) }
 
 export class MemoController {
   private document?: MemoDocument
   private error?: string
+  private folded = false
   private signature = ''
   private tail: Promise<unknown> = Promise.resolve()
   constructor(private readonly store: Storage) {}
@@ -22,6 +25,8 @@ export class MemoController {
   }
 
   private async read(): Promise<void> {
+    // A failed read of the fold state keeps the last one; it never blocks the list.
+    try { this.folded = (await this.store.get(FOLD_KEY)) === true } catch { /* Keep the last state. */ }
     let saved: unknown
     try { saved = await this.store.get(STORE_KEY) }
     catch (error) {
@@ -39,7 +44,7 @@ export class MemoController {
   }
 
   private changedSince(before: string): boolean {
-    this.signature = JSON.stringify([this.document ?? null, this.error ?? null])
+    this.signature = JSON.stringify([this.document ?? null, this.error ?? null, this.folded])
     return this.signature !== before
   }
 
@@ -52,8 +57,22 @@ export class MemoController {
     })
   }
 
-  snapshot(): { document?: MemoDocument; error?: string } {
-    return { document: this.document ? decodeDocument(this.document) : undefined, error: this.error }
+  snapshot(): { document?: MemoDocument; error?: string; folded: boolean } {
+    return { document: this.document ? decodeDocument(this.document) : undefined, error: this.error, folded: this.folded }
+  }
+
+  /** Folds the band to its title line, or opens it again (the ▾ ▸ button, /m 접기, /m 펼치기). */
+  setFolded(folded: boolean): Promise<void> {
+    return this.queue(async () => {
+      const before = this.signature
+      try { await this.store.set(FOLD_KEY, folded) }
+      catch (error) {
+        this.changedSince(before)
+        throw new Error(`접기 상태를 저장하지 못했습니다: ${message(error)}`)
+      }
+      this.folded = folded
+      this.changedSince(before)
+    })
   }
 
   /** Reads the latest list, applies the command and saves, so changes from other sessions are kept. */

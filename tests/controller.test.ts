@@ -1,5 +1,5 @@
 import { test, expect } from 'claude-code/testing'
-import { MemoController, STORE_KEY } from '../hooks/core/controller.ts'
+import { FOLD_KEY, MemoController, STORE_KEY } from '../hooks/core/controller.ts'
 
 function memory() {
   const data = new Map<string, unknown>()
@@ -42,6 +42,27 @@ test('serializes rapid mutations and keeps state when a write fails', async () =
   fail = false
   await c.run('check 1')
   expect(c.snapshot().document?.items[0]?.checked).toBe(true)
+})
+
+test('the fold state is saved apart from the list and shared by every controller', async () => {
+  const storage = memory()
+  const a = new MemoController(storage)
+  const b = new MemoController(storage)
+  await a.run('task')
+  await b.reload()
+  expect(b.snapshot().folded).toBe(false)
+  await a.setFolded(true)
+  expect(a.snapshot().folded).toBe(true)
+  expect(await b.reload()).toBe(true)
+  expect(b.snapshot().folded).toBe(true)
+  expect(storage.data.get(STORE_KEY)).toEqual({ version: 1, nextId: 2, items: [{ id: 1, text: 'task', checked: false }] })
+  expect(storage.data.get(FOLD_KEY)).toBe(true)
+  let fail = true
+  const c = new MemoController({ get: storage.get, set: async (k, v) => { if (fail) throw new Error('disk full'); await storage.set(k, v) } })
+  await c.reload()
+  await expect(c.setFolded(false)).rejects.toThrow('저장하지 못')
+  expect(c.snapshot().folded).toBe(true)
+  fail = false
 })
 
 test('a failed read keeps the last good list and shows an error', async () => {

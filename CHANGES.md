@@ -18,6 +18,9 @@ Apache License 2.0 (see `LICENSE`). The files below were changed by minke-arch i
 - **`/m clear` restarts numbering at 1**, and so does deleting the last memo with `✕`.
 - **Theme colors.** The band uses theme keys and no fixed background, so it follows a light or
   dark theme. The empty checkbox uses non-breaking spaces so the desktop app keeps its width.
+- **Folding.** A `▾` button before the title folds the band to its title line (count and done
+  count, no border), `▸` opens it again; `/m 접기` and `/m 펼치기` do the same. The state is
+  stored under its own key, shared by every session and kept across restarts.
 - **Long memos are cut short** with `…` so the buttons always stay inside the band.
 
 ## Files

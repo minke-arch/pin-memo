@@ -27,6 +27,17 @@ test('yields empty or unavailable space and uses compact layout below boundary',
   expect(buildView(undefined, '저장 오류', 80, 5)?.error).toContain('저장 오류')
 })
 
+test('folded, the view is the title line alone, without a border, and keeps its counts', () => {
+  const v = buildView(doc, undefined, 50, 10, true)!
+  expect(v.folded).toBe(true)
+  expect(v.border).toBe(false)
+  expect(v.rows).toEqual([])
+  expect(v.title).toContain('핀 2 (완료 1)')
+  expect(buildView(undefined, '저장 오류', 80, 5, true)?.error).toContain('저장 오류')
+  expect(buildView(emptyDocument(), undefined, 80, 5, true)).toBe(undefined)
+  for (const width of [1, 8, 30]) expect(cellWidth(buildView(doc, undefined, width, 3, true)!.title) + 2).toBeLessThanOrEqual(Math.max(width, 2))
+})
+
 test('handles wide graphemes, combined characters and many items without dropping data', () => {
   expect(cellWidth('한글😀')).toBe(6)
   expect(cellWidth('e\u0301')).toBe(1)

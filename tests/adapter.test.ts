@@ -121,6 +121,66 @@ test('a long memo is cut short so all four buttons stay inside the band, on term
   }
 })
 
+test('▾ folds the band to its title line and ▸ opens it again, on terminal and desktop', async ($, on) => {
+  const data = environment(on)
+  await $.session.start(START)
+  await $.command.run({ command: 'm', args: 'clear' } as never)
+  await $.command.run({ command: 'm', args: '첫째' } as never)
+  await $.command.run({ command: 'm', args: '[x] 둘째' } as never)
+  for (const surface of ['terminal', 'desktop'] as const) {
+    const ui = await $.ui.mount({ plugin: 'pin-memo', surface, component: 'AbovePrompt', props: BAND })
+    expect((await ui.find({ key: 'pin-fold' }))?.text).toBe('▾')
+    expect(await ui.find({ key: 'pin-row-1' })).toBeDefined()
+    await ui.press({ key: 'pin-fold' })
+    await ui.redraw()
+    // Folded: the title with its counts stays, the rows and their buttons go.
+    expect((await ui.find({ key: 'pin-fold' }))?.text).toBe('▸')
+    expect((await ui.find({ key: 'pin-title' }))?.text).toContain('핀 2 (완료 1)')
+    expect(await ui.find({ key: 'pin-row-1' })).toBeUndefined()
+    expect(await ui.find({ key: 'pin-del-2' })).toBeUndefined()
+    expect(data.get('pin-memo:folded')).toBe(true)
+    // Folding changes nothing in the list.
+    expect((await $.command.run({ command: 'm', args: 'list' } as never)).text).toBe('1 [ ] 첫째\n2 [x] 둘째')
+    await ui.press({ key: 'pin-fold' })
+    await ui.redraw()
+    expect((await ui.find({ key: 'pin-fold' }))?.text).toBe('▾')
+    expect(await ui.find({ key: 'pin-row-2' })).toBeDefined()
+    expect(data.get('pin-memo:folded')).toBe(false)
+    await ui.unmount()
+  }
+})
+
+test('/m 접기 and /m 펼치기 fold and open the band; other words after them are todos', async ($, on) => {
+  environment(on)
+  await $.session.start(START)
+  await $.command.run({ command: 'm', args: '할 일' } as never)
+  const ui = await $.ui.mount({ plugin: 'pin-memo', surface: 'terminal', component: 'AbovePrompt', props: BAND })
+  expect((await $.command.run({ command: 'm', args: '접기' } as never)).text).toContain('접었습니다')
+  await ui.redraw()
+  expect(await ui.find({ key: 'pin-row-1' })).toBeUndefined()
+  // Adding while folded keeps it folded; the count on the title still grows.
+  expect((await $.command.run({ command: 'm', args: '접기 전에 할 일' } as never)).text).toBe('메모 #2 고정')
+  await ui.redraw()
+  expect((await ui.find({ key: 'pin-title' }))?.text).toContain('핀 2')
+  expect((await $.command.run({ command: 'm', args: '펼치기' } as never)).text).toContain('펼쳤습니다')
+  await ui.redraw()
+  expect(await ui.find({ key: 'pin-row-2' })).toBeDefined()
+})
+
+test('the fold state is shared: another session folding shows up at the next turn', async ($, on) => {
+  const data = environment(on)
+  on('turn.start', (_$, e) => ({ turnId: e.turnId }))
+  await $.session.start(START)
+  await $.command.run({ command: 'm', args: 'mine' } as never)
+  const ui = await $.ui.mount({ plugin: 'pin-memo', surface: 'terminal', component: 'AbovePrompt', props: BAND })
+  expect(await ui.find({ key: 'pin-row-1' })).toBeDefined()
+  data.set('pin-memo:folded', true)
+  await $.turn.start({ text: 'hello', turnId: 't1' })
+  await ui.redraw()
+  expect(await ui.find({ key: 'pin-row-1' })).toBeUndefined()
+  expect((await ui.find({ key: 'pin-fold' }))?.text).toBe('▸')
+})
+
 test('a row too narrow for the buttons still shows its text', async ($, on) => {
   environment(on)
   await $.session.start(START)
