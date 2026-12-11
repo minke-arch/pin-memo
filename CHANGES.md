@@ -68,4 +68,4 @@ Apache License 2.0 (see `LICENSE`). The files below were changed by minke-arch i
 
 - `hooks/register.tsx`, `hooks/core/controller.ts`, `hooks/core/memo.ts`, `hooks/core/view.ts`: changed as above; `hooks/core/timer.ts`: added.
 - `tests/`: updated and added tests for the behaviour above.
-- `README.md`, `docs/usage.png`, `.claude-plugin/plugin.json`, `.claude-plugin/marketplace.json`: rewritten or added for this repository.
+- `README.md`, `docs/demo.gif`, `docs/demo.mp4`, `.claude-plugin/plugin.json`, `.claude-plugin/marketplace.json`: rewritten or added for this repository.
