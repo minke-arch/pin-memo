@@ -1,5 +1,5 @@
 import { test, expect } from 'claude-code/testing'
-import { emptyDocument, decodeDocument, execute, removeItem } from '../hooks/core/memo.ts'
+import { emptyDocument, decodeDocument, execute, removeItem, moveItem } from '../hooks/core/memo.ts'
 
 const run = (args: string) => execute(emptyDocument(), args).document
 
@@ -56,7 +56,7 @@ test('lists all content and rejects invalid command arguments without mutation',
   expect(execute(doc, '').text).toContain('one\ntwo')
   expect(execute(doc, 'list').changed).toBe(false)
   expect(execute(doc, 'help').text).toContain('/m ')
-  expect(execute(doc, 'list').text).toBe('1 [ ] one\ntwo')
+  expect(execute(doc, 'list').text).toBe('1 one\ntwo')
   expect(execute(doc, 'toggle 1').document.items[0]?.checked).toBe(true)
   // `remove` is no longer a command: "/m remove 1" is an ordinary todo.
   expect(execute(doc, 'remove 1').document.items).toEqual([{ id: 1, text: 'one\ntwo', checked: false }, { id: 2, text: 'remove 1', checked: false }])
@@ -71,9 +71,14 @@ test('enforces limits in Unicode code points and item count', () => {
   expect(run('😀'.repeat(2000)).items[0]?.text.length).toBe(4000)
   expect(() => run('😀'.repeat(2001))).toThrow()
   let doc = emptyDocument()
-  for (let i = 0; i < 100; i++) doc = execute(doc, `memo ${i}`).document
-  expect(() => execute(doc, 'overflow')).toThrow()
-  expect(execute(doc, 'edit 1 changed').document.items.length).toBe(100)
+  for (let i = 0; i < 10; i++) doc = execute(doc, `memo ${i}`).document
+  expect(() => execute(doc, 'overflow')).toThrow('최대 10개')
+  expect(execute(doc, 'edit 1 changed').document.items.length).toBe(10)
+  // A list saved before the limit, with more than 10, still loads and can be fixed or emptied.
+  const old = decodeDocument({ version: 1, nextId: 31, items: Array.from({ length: 30 }, (_, i) => ({ id: i + 1, text: `old ${i}`, checked: false })) })
+  expect(old.items.length).toBe(30)
+  expect(() => execute(old, 'more')).toThrow('최대 10개')
+  expect(execute(old, 'edit 3 fixed').document.items[2]?.text).toBe('fixed')
 })
 
 test('validates restored documents and prevents ambiguous or unsupported state', () => {
@@ -86,4 +91,13 @@ test('validates restored documents and prevents ambiguous or unsupported state',
   for (const bad of [null, {}, { ...valid, version: 2 }, { ...valid, nextId: 3 }, { ...valid, items: [valid.items[0], valid.items[0]] }, { ...valid, items: [{ id: 3, text: '', checked: null }] }, { ...valid, items: [{ id: 3, text: 'x', checked: 'yes' }] }, { ...valid, items: [{ id: 3, text: '\x1b[31mred', checked: null }] }]) {
     expect(() => decodeDocument(bad)).toThrow()
   }
+})
+
+test('moveItem swaps a memo with its neighbour and leaves the ends as they are', () => {
+  const doc = { version: 1 as const, nextId: 4, items: [1, 2, 3].map(id => ({ id, text: `m${id}`, checked: false })) }
+  expect(moveItem(doc, 2, -1).document.items.map(m => m.id)).toEqual([2, 1, 3])
+  expect(moveItem(doc, 2, 1).document.items.map(m => m.id)).toEqual([1, 3, 2])
+  expect(moveItem(doc, 1, -1).changed).toBe(false)
+  expect(moveItem(doc, 3, 1).changed).toBe(false)
+  expect(() => moveItem(doc, 9, 1)).toThrow()
 })

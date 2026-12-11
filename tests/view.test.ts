@@ -7,8 +7,8 @@ const doc = execute(execute(emptyDocument(), '한글\n긴 내용 😀😀').docu
 test('counts completion and preserves originals while narrowing each visible row', () => {
   const v = buildView(doc, undefined, 50, 10)!
   expect(v.border).toBe(true)
-  expect(v.title).toContain('핀 2 (완료 1)')
-  expect(v.rows[1]?.checked).toBe(true)
+  expect(v.title).toBe('Pin-Memo')
+  expect(v.rows[1]?.prefix).toBe('> ')
   for (const width of [1, 8, 29, 30, 50]) {
     const view = buildView(doc, undefined, width, 3)!
     expect(cellWidth(view.title)).toBeLessThanOrEqual(view.innerWidth)
@@ -32,7 +32,7 @@ test('folded, the view is the title line alone, without a border, and keeps its 
   expect(v.folded).toBe(true)
   expect(v.border).toBe(false)
   expect(v.rows).toEqual([])
-  expect(v.title).toContain('핀 2 (완료 1)')
+  expect(v.title).toBe('Pin-Memo')
   expect(buildView(undefined, '저장 오류', 80, 5, true)?.error).toContain('저장 오류')
   expect(buildView(emptyDocument(), undefined, 80, 5, true)).toBe(undefined)
   for (const width of [1, 8, 30]) expect(cellWidth(buildView(doc, undefined, width, 3, true)!.title) + 2).toBeLessThanOrEqual(Math.max(width, 2))
@@ -42,8 +42,7 @@ test('handles wide graphemes, combined characters and many items without droppin
   expect(cellWidth('한글😀')).toBe(6)
   expect(cellWidth('e\u0301')).toBe(1)
   expect(cellWidth('👩‍💻')).toBe(2)
-  let many = emptyDocument()
-  for (let i = 0; i < 100; i++) many = execute(many, `item ${i}`).document
+  const many = { version: 1 as const, nextId: 101, items: Array.from({ length: 100 }, (_, i) => ({ id: i + 1, text: `item ${i}`, checked: false })) }
   expect(buildView(many, undefined, 60, 5)?.rows.length).toBe(100)
 })
 

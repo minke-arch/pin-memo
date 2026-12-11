@@ -1,8 +1,10 @@
 {
   "name": "pin-memo",
-  "version": "0.7.1",
-  "description": "입력창 위에 붙는 할 일 메모. /m 으로 추가하고 [ ] ⧉ ✎ ✕ 버튼으로 체크·복사·고치기·지우기, ▾ 로 접기, 모든 세션에서 같은 목록 (YeonwooSung의 pin-memo를 고친 버전)",
-  "author": { "name": "minke-arch (changes); YeonwooSung (original)" },
+  "version": "0.12.19",
+  "description": "입력창 위에 붙는 메모. 제목 줄 오른쪽 입력칸에 쓰고 Enter로 추가, 각 줄 • 메모 ⧉ ✎ ✕ 로 복사·그 자리에서 고치기·지우기, ▾ 로 접기, 제목 줄 ⏲ 타이머(남은 시간만큼 줄어드는 진행바, 접어도 보임), 모든 세션에서 같은 목록 (YeonwooSung의 pin-memo를 고친 버전)",
+  "author": {
+    "name": "minke-arch (changes); YeonwooSung (original)"
+  },
   "homepage": "https://github.com/minke-arch/pin-memo",
   "repository": "https://github.com/minke-arch/pin-memo",
   "license": "Apache-2.0"
